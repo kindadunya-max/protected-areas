@@ -470,7 +470,7 @@ function updateNames() {
 }
 
 function extractValue(field) {
-    if (!field) return "";
+    if (field === null || field === undefined) return "";
     if (typeof field === "string") return field.trim();
     if (Array.isArray(field)) {
         return field.map(f => (f && f.value) ? f.value : f).join("، ");
@@ -502,7 +502,18 @@ function escapeHtml(str) {
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+// بترجّع قيمة حقل جاهزة للعرض: بتحوّلها لنص، بتعقّمها، وبتحط "-" إذا فاضية
+function field(row, key) {
+    return escapeHtml(extractValue(row[key])) || "-";
+}
+
+// بتقبل الروابط يلي بتبدأ بـ http أو https بس (بتمنع javascript: وغيرها)
+function safeUrl(u) {
+    return /^https?:\/\//i.test(u || "") ? u : "";
 }
 
 // بتوحّد الحروف وبتشيل التشكيل لتفادي اختلاف الكتابة
@@ -560,6 +571,64 @@ function showEcoTourism() {
     });
 }
 
+// بتبني بطاقة وحدة للمحمية (كل الحقول معقّمة)
+function buildCard(row) {
+    const imageFields = [
+        row["صورة المحمية"],
+        row["صورة المحمية1"],
+        row["صورة المحمية2"]
+    ];
+
+    const imageHtml = `<div class="card-images">
+        ${imageFields.map(f => {
+            const imgUrl = Array.isArray(f) && f.length > 0 ? safeUrl(f[0].url) : "";
+            return imgUrl
+                ? `<img src="${escapeHtml(imgUrl)}" class="card-image" alt="صورة المحمية">`
+                : `<div class="card-image-empty">🌲</div>`;
+        }).join("")}
+    </div>`;
+
+    const locationUrl = safeUrl(extractValue(row["Location"]));
+    const brief = extractValue(row["Brief"]);
+    const category = extractValue(row["التصنيف الجديد"]);
+
+    const rows = [
+        ["المحافظة", "المحافظة"],
+        ["النوع السائد", "النوع السائد"],
+        ["المساحة /هـ", "المساحة /هـ"],
+        ["سنة التأسيس", "سنة التأسيس"],
+        ["الهدف من الإعلان", "الهدف من الإعلان"],
+        ["رقم قرار الإعلان", "رقم قرار الإعلان"],
+        ["تاريخ الإعلان", "تاريخ الإعلان"],
+        ["الوضع الإداري", "الوضع الإداري"],
+        ["Brief Reference", "Brief Reference"],
+        ["ملاحظات", "ملاحظات"]
+    ].map(([label, key]) => `
+        <div class="info-row">
+            <span class="info-label">${escapeHtml(label)}</span>
+            <span class="info-value">${field(row, key)}</span>
+        </div>`).join("");
+
+    return `
+        <div class="card">
+            ${imageHtml}
+            <div class="card-body">
+                <h3>${field(row, "اسم المحمية")}</h3>
+                ${brief ? `<p class="brief-text">${escapeHtml(brief)}</p>` : ""}
+                ${rows}
+                <div class="info-row">
+                    <span class="info-label">Location</span>
+                    <span class="info-value">${locationUrl ? `<a href="${escapeHtml(locationUrl)}" target="_blank" rel="noopener noreferrer">📍 عرض الموقع</a>` : "-"}</span>
+                </div>
+                ${category ? `
+                <div class="info-row" style="margin-top:8px;">
+                    <span class="info-label">تصنيف المحمية</span>
+                    <span class="badge">${escapeHtml(category)}</span>
+                </div>` : ""}
+            </div>
+        </div>`;
+}
+
 async function searchReserve() {
     const resultsDiv = document.getElementById("results");
     const statusDiv = document.getElementById("status");
@@ -571,7 +640,7 @@ async function searchReserve() {
     const govValue  = encodeURIComponent(document.getElementById("govInput").value);
     const typeValue = encodeURIComponent(document.getElementById("typeInput").value);
 
-    let url = "https://api.baserow.io/api/database/rows/table/832302/?user_field_names=true";
+    let url = "https://api.baserow.io/api/database/rows/table/832302/?user_field_names=true&size=200";
     if (nameValue) url += "&filter__اسم المحمية__contains=" + nameValue;
     if (govValue)  url += "&filter__المحافظة__contains=" + govValue;
     if (typeValue) url += "&filter__النوع السائد__contains=" + typeValue;
@@ -596,84 +665,8 @@ async function searchReserve() {
 
         statusDiv.textContent = `تم العثور على ${data.results.length} نتيجة`;
 
-        data.results.forEach(row => {
-            // استخراج روابط الصور الثلاث (مع إطار فارغ للصور غير الموجودة)
-            const imageFields = [
-                row["صورة المحمية"],
-                row["صورة المحمية1"],
-                row["صورة المحمية2"]
-            ];
-
-            const imageHtml = `<div class="card-images">
-                ${imageFields.map(f => {
-                    const url = Array.isArray(f) && f.length > 0 ? f[0].url : null;
-                    return url
-                        ? `<img src="${url}" class="card-image" alt="صورة المحمية">`
-                        : `<div class="card-image-empty">🌲</div>`;
-                }).join("")}
-               </div>`;
-
-            const locationUrl = row["Location"] || "";
-
-            resultsDiv.innerHTML += `
-                <div class="card">
-                    ${imageHtml}
-                    <div class="card-body">
-                        <h3>${row["اسم المحمية"] || "-"}</h3>
-                        ${row["Brief"] ? `<p class="brief-text">${row["Brief"]}</p>` : ""}
-                        <div class="info-row">
-                            <span class="info-label">المحافظة</span>
-                            <span class="info-value">${row["المحافظة"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">النوع السائد</span>
-                            <span class="info-value">${row["النوع السائد"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">المساحة /هـ</span>
-                            <span class="info-value">${row["المساحة /هـ"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">سنة التأسيس</span>
-                            <span class="info-value">${row["سنة التأسيس"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">الهدف من الإعلان</span>
-                            <span class="info-value">${row["الهدف من الإعلان"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">رقم قرار الإعلان</span>
-                            <span class="info-value">${row["رقم قرار الإعلان"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">تاريخ الإعلان</span>
-                            <span class="info-value">${row["تاريخ الإعلان"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">الوضع الإداري</span>
-                            <span class="info-value">${row["الوضع الإداري"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Brief Reference</span>
-                            <span class="info-value">${row["Brief Reference"] || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">ملاحظات</span>
-                            <span class="info-value">${escapeHtml(row["ملاحظات"]) || "-"}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Location</span>
-                            <span class="info-value">${locationUrl ? `<a href="${escapeHtml(locationUrl)}" target="_blank" rel="noopener noreferrer">📍 عرض الموقع</a>` : "-"}</span>
-                        </div>
-                        ${row["التصنيف الجديد"] ? `
-                        <div class="info-row" style="margin-top:8px;">
-                            <span class="info-label">تصنيف المحمية</span>
-                            <span class="badge">${row["التصنيف الجديد"]}</span>
-                        </div>` : ""}
-                    </div>
-                </div>
-            `;
-        });
+        // بنجمع كل البطاقات بنص واحد وبنكتبها مرة وحدة
+        resultsDiv.innerHTML = data.results.map(buildCard).join("");
 
     } catch (error) {
         statusDiv.textContent = "";
