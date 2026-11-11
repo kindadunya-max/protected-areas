@@ -386,6 +386,7 @@ button:active { transform: scale(0.97); }
                 <option value="">-</option>
             </select>
             <button class="btn-secondary btn-eco" onclick="showEcoTourism()">🌿 مواقع السياحة البيئية</button>
+            <button class="btn-secondary btn-eco" onclick="showEcoGardens()">🌳 الحدائق البيئية</button>
         </div>
         <div class="field">
             <label>النوع السائد</label>
@@ -524,6 +525,11 @@ function normalizeAr(str) {
         .replace(/ى/g, "ي")
         .replace(/ة/g, "ه")
         .trim();
+}
+
+// الحدائق البيئية: مبدئياً ما بتعمل شي، منعبيها لاحقاً
+function showEcoGardens() {
+    // لسا فاضية
 }
 
 // عرض أسماء المحميات يلي بعمود الملاحظات مكتوب إنها موقع سياحة بيئية
