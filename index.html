@@ -171,6 +171,8 @@ button:active { transform: scale(0.97); }
 
 .eco-item:hover { border-color: var(--accent2); opacity: 1; }
 
+.categories { margin-bottom: 24px; justify-content: center; }
+
 #status {
     text-align: center;
     color: var(--text-muted);
@@ -340,6 +342,8 @@ button:active { transform: scale(0.97); }
         <button class="btn-search" onclick="searchReserve()">بحث</button>
     </div>
 
+    <div id="categories" class="eco-list categories"></div>
+
     <div id="status"></div>
     <div id="results" class="results-grid"></div>
 
@@ -386,6 +390,7 @@ async function populateFilters() {
         fillSelect("govInput", govs);
         fillSelect("typeInput", types);
         updateNames();
+        buildCategories();
 
         document.getElementById("govInput").addEventListener("change", onFilterChange);
         document.getElementById("typeInput").addEventListener("change", onFilterChange);
@@ -482,6 +487,41 @@ function normalizeAr(str) {
         .replace(/ى/g, "ي")
         .replace(/ة/g, "ه")
         .trim();
+}
+
+// بتولّد زر لكل تصنيف موجود بالبيانات، مع عدد محمياته
+function buildCategories() {
+    const counts = new Map();
+    allRows.forEach(row => {
+        const cat = extractValue(row["التصنيف الجديد"]);
+        if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+    });
+
+    const box = document.getElementById("categories");
+    box.innerHTML = "";
+
+    [...counts.keys()].sort((a, b) => a.localeCompare(b, 'ar')).forEach(cat => {
+        const btn = document.createElement("button");
+        btn.className = "eco-item";
+        btn.textContent = `${cat} (${counts.get(cat)})`;
+        btn.addEventListener("click", () => showCategory(cat));
+        box.appendChild(btn);
+    });
+}
+
+// بتعرض محميات التصنيف المختار
+function showCategory(cat) {
+    // بنرجّع القوائم على "-" حتى ما يصير لخبطة
+    ["govInput", "typeInput", "nameInput"].forEach(id => {
+        const select = document.getElementById(id);
+        select.disabled = false;
+        select.value = "";
+    });
+    updateNames();
+
+    const found = allRows.filter(row => extractValue(row["التصنيف الجديد"]) === cat);
+    document.getElementById("status").textContent = `${cat}: ${found.length} محمية`;
+    document.getElementById("results").innerHTML = found.map(buildCard).join("");
 }
 
 // الحدائق البيئية: مبدئياً ما بتعمل شي، منعبيها لاحقاً
