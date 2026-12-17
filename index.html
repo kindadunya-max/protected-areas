@@ -32,15 +32,9 @@ body {
     padding: 40px 20px;
 }
 
-.container {
-    max-width: 900px;
-    margin: 0 auto;
-}
+.container { max-width: 900px; margin: 0 auto; }
 
-header {
-    text-align: center;
-    margin-bottom: 40px;
-}
+header { text-align: center; margin-bottom: 40px; }
 
 header h1 {
     font-size: 2rem;
@@ -50,10 +44,7 @@ header h1 {
     margin-bottom: 6px;
 }
 
-header p {
-    color: var(--text-muted);
-    font-size: 0.95rem;
-}
+header p { color: var(--text-muted); font-size: 0.95rem; }
 
 .header-top {
     display: flex;
@@ -65,11 +56,7 @@ header p {
     width: 100%;
 }
 
-.logo {
-    display: block;
-    max-width: 420px;
-    height: auto;
-}
+.logo { display: block; max-width: 420px; height: auto; }
 
 .header-text {
     text-align: center;
@@ -106,19 +93,7 @@ header p {
     font-weight: 500;
 }
 
-.field input {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: var(--text);
-    font-family: 'Tajawal', sans-serif;
-    font-size: 0.95rem;
-    outline: none;
-    transition: border-color 0.2s;
-    width: 100%;
-}
-
+.field input,
 .field select {
     background: var(--surface2);
     border: 1px solid var(--border);
@@ -130,26 +105,16 @@ header p {
     outline: none;
     transition: border-color 0.2s;
     width: 100%;
-    cursor: pointer;
 }
 
-.field select:focus {
-    border-color: var(--accent);
-}
+.field select { cursor: pointer; }
+.field select:focus,
+.field input:focus { border-color: var(--accent); }
 
 /* شكل القائمة المعطّلة */
-.field select:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
+.field select:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.field input:focus {
-    border-color: var(--accent);
-}
-
-.field input::placeholder {
-    color: var(--text-muted);
-}
+.field input::placeholder { color: var(--text-muted); }
 
 button {
     background: var(--accent);
@@ -185,17 +150,10 @@ button:active { transform: scale(0.97); }
 }
 
 /* زر البحث بيضل بمحاذاة القوائم (مو تحت زر السياحة البيئية) */
-.btn-search {
-    align-self: flex-start;
-    margin-top: 26px;
-}
+.btn-search { align-self: flex-start; margin-top: 26px; }
 
 /* قائمة أسماء مواقع السياحة البيئية */
-.eco-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
+.eco-list { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .eco-item {
     background: var(--surface);
@@ -221,11 +179,7 @@ button:active { transform: scale(0.97); }
     min-height: 22px;
 }
 
-.results-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 20px;
-}
+.results-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
 
 .card {
     background: var(--surface);
@@ -235,10 +189,7 @@ button:active { transform: scale(0.97); }
     transition: border-color 0.2s, transform 0.2s;
 }
 
-.card:hover {
-    border-color: var(--accent2);
-    transform: translateY(-3px);
-}
+.card:hover { border-color: var(--accent2); transform: translateY(-3px); }
 
 .card-images {
     display: flex;
@@ -282,9 +233,7 @@ button:active { transform: scale(0.97); }
     font-size: 2rem;
 }
 
-.card-body {
-    padding: 16px;
-}
+.card-body { padding: 16px; }
 
 .card-body h3 {
     font-size: 1.05rem;
@@ -323,14 +272,8 @@ button:active { transform: scale(0.97); }
     direction: rtl;
 }
 
-.info-value a {
-    color: var(--accent2);
-    text-decoration: none;
-}
-
-.info-value a:hover {
-    text-decoration: underline;
-}
+.info-value a { color: var(--accent2); text-decoration: none; }
+.info-value a:hover { text-decoration: underline; }
 
 .badge {
     display: inline-block;
@@ -408,23 +351,35 @@ const BASEROW_TOKEN = "TOKEN 6rCY8gbPUZwXYcdyUtHPpTnlVuqqFwaj";
 
 let allRows = [];
 
-// تعبئة القوائم المنسدلة بالقيم الموجودة فعليًا بقاعدة البيانات
-async function populateFilters() {
-    try {
-        const response = await fetch(BASEROW_URL, {
+// بتجيب كل السجلات، صفحة ورا صفحة (Baserow بيعطي 200 كحد أقصى بالطلب)
+async function fetchAllRows() {
+    const rows = [];
+    let page = 1;
+
+    while (true) {
+        const response = await fetch(`${BASEROW_URL}&page=${page}`, {
             headers: { "Authorization": BASEROW_TOKEN }
         });
+        if (!response.ok) throw new Error(`خطأ ${response.status}`);
+
         const data = await response.json();
-        if (!data.results) return;
+        rows.push(...data.results);
 
-        allRows = data.results;
+        if (!data.next) return rows; // ما في صفحة تانية
+        page++;
+    }
+}
 
-        const govs = new Set();
-        const types = new Set();
-        allRows.forEach(row => {
-            govs.add(extractValue(row["المحافظة"]));
-            types.add(extractValue(row["النوع السائد"]));
-        });
+// تعبئة القوائم المنسدلة بالقيم الموجودة فعليًا بقاعدة البيانات
+async function populateFilters() {
+    const statusDiv = document.getElementById("status");
+    statusDiv.textContent = "جاري تحميل البيانات...";
+
+    try {
+        allRows = await fetchAllRows();
+
+        const govs = new Set(allRows.map(row => extractValue(row["المحافظة"])));
+        const types = new Set(allRows.map(row => extractValue(row["النوع السائد"])));
         govs.delete("");
         types.delete("");
 
@@ -435,8 +390,10 @@ async function populateFilters() {
         document.getElementById("govInput").addEventListener("change", onFilterChange);
         document.getElementById("typeInput").addEventListener("change", onFilterChange);
 
+        statusDiv.textContent = "";
     } catch (error) {
-        console.error("تعذّر تحميل قوائم البحث:", error);
+        console.error("تعذّر تحميل البيانات:", error);
+        statusDiv.textContent = "تعذّر تحميل البيانات، حدّث الصفحة وجرّب مرة تانية";
     }
 }
 
@@ -589,7 +546,7 @@ function buildCard(row) {
         ${imageFields.map(f => {
             const imgUrl = Array.isArray(f) && f.length > 0 ? safeUrl(f[0].url) : "";
             return imgUrl
-                ? `<img src="${escapeHtml(imgUrl)}" class="card-image" alt="صورة المحمية">`
+                ? `<img src="${escapeHtml(imgUrl)}" loading="lazy" class="card-image" alt="صورة المحمية">`
                 : `<div class="card-image-empty">🌲</div>`;
         }).join("")}
     </div>`;
@@ -635,49 +592,28 @@ function buildCard(row) {
         </div>`;
 }
 
-async function searchReserve() {
+// البحث صار بالبيانات المحمّلة، بدون طلب جديد وبدون حد
+function searchReserve() {
     const resultsDiv = document.getElementById("results");
     const statusDiv = document.getElementById("status");
 
-    resultsDiv.innerHTML = "";
-    statusDiv.textContent = "جاري البحث...";
-
-    const nameValue = encodeURIComponent(document.getElementById("nameInput").value);
-    const govValue  = encodeURIComponent(document.getElementById("govInput").value);
-    const typeValue = encodeURIComponent(document.getElementById("typeInput").value);
-
-    let url = "https://api.baserow.io/api/database/rows/table/832302/?user_field_names=true&size=200";
-    if (nameValue) url += "&filter__اسم المحمية__contains=" + nameValue;
-    if (govValue)  url += "&filter__المحافظة__contains=" + govValue;
-    if (typeValue) url += "&filter__النوع السائد__contains=" + typeValue;
-
-    try {
-        const response = await fetch(url, {
-            headers: { "Authorization": BASEROW_TOKEN }
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            statusDiv.textContent = "";
-            resultsDiv.innerHTML = `<div class="error-msg">خطأ ${response.status}: ${escapeHtml(JSON.stringify(data))}</div>`;
-            return;
-        }
-
-        if (!data.results || data.results.length === 0) {
-            statusDiv.textContent = "لا توجد نتائج مطابقة";
-            return;
-        }
-
-        statusDiv.textContent = `تم العثور على ${data.results.length} نتيجة`;
-
-        // بنجمع كل البطاقات بنص واحد وبنكتبها مرة وحدة
-        resultsDiv.innerHTML = data.results.map(buildCard).join("");
-
-    } catch (error) {
-        statusDiv.textContent = "";
-        resultsDiv.innerHTML = `<div class="error-msg">خطأ غير متوقع: ${escapeHtml(error.message)}</div>`;
+    if (allRows.length === 0) {
+        statusDiv.textContent = "البيانات لسا ما تحمّلت، جرّب بعد شوي";
+        return;
     }
+
+    const name = document.getElementById("nameInput").value;
+    const gov  = document.getElementById("govInput").value;
+    const type = document.getElementById("typeInput").value;
+
+    const found = allRows.filter(row =>
+        (!name || extractValue(row["اسم المحمية"]) === name) &&
+        (!gov  || extractValue(row["المحافظة"]) === gov) &&
+        (!type || extractValue(row["النوع السائد"]) === type)
+    );
+
+    statusDiv.textContent = found.length ? `تم العثور على ${found.length} نتيجة` : "لا توجد نتائج مطابقة";
+    resultsDiv.innerHTML = found.map(buildCard).join("");
 }
 </script>
 
